@@ -1,0 +1,484 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Encrypted Emergency Medical QR Card</title>
+    <!-- QR Code Generator Library -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+    <!-- AES Encryption Library -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/crypto-js/4.1.1/crypto-js.min.js"></script>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #0f172a, #1e3a8a);
+            color: #ffffff;
+            margin: 0;
+            padding: 20px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+        }
+
+        .container {
+            background: rgba(255, 255, 255, 0.05);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            padding: 30px;
+            border-radius: 16px;
+            box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.37);
+            width: 100%;
+            max-width: 500px;
+            box-sizing: border-box;
+        }
+
+        h2, h3 { text-align: center; margin-top: 0; }
+
+        label {
+            display: block;
+            margin: 12px 0 6px;
+            font-weight: 600;
+            font-size: 14px;
+        }
+
+        input, select, textarea {
+            width: 100%;
+            padding: 10px;
+            margin-bottom: 10px;
+            border-radius: 8px;
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            background: rgba(0, 0, 0, 0.3);
+            color: white;
+            box-sizing: border-box;
+            font-size: 16px;
+        }
+
+        /* Password Field Wrapper with Eye Toggle */
+        .password-wrapper {
+            position: relative;
+            display: flex;
+            align-items: center;
+        }
+
+        .password-wrapper input {
+            padding-right: 75px;
+        }
+
+        .toggle-pwd-btn {
+            position: absolute;
+            right: 8px;
+            top: 2px;
+            bottom: 12px;
+            background: rgba(255, 255, 255, 0.15);
+            border: 1px solid rgba(255, 255, 255, 0.3);
+            color: #ffffff;
+            border-radius: 6px;
+            padding: 0 10px;
+            font-size: 12px;
+            cursor: pointer;
+            height: 36px;
+            width: auto;
+            margin: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .toggle-pwd-btn:hover {
+            background: rgba(255, 255, 255, 0.3);
+        }
+
+        button {
+            width: 100%;
+            padding: 12px;
+            background: #2563eb;
+            color: white;
+            border: none;
+            border-radius: 8px;
+            font-size: 16px;
+            font-weight: bold;
+            cursor: pointer;
+            margin-top: 15px;
+        }
+
+        button:hover { background: #1d4ed8; }
+
+        body.scanned-mode {
+            background: linear-gradient(135deg, #000000, #7f1d1d);
+        }
+
+        #qr-section, #card-view, #loading-view, #password-modal {
+            display: none;
+            text-align: center;
+            margin-top: 20px;
+        }
+
+        #qrcode {
+            display: inline-block;
+            margin: 20px 0;
+            background: white;
+            padding: 15px;
+            border-radius: 8px;
+        }
+
+        .emergency-badge {
+            background: #dc2626;
+            color: white;
+            padding: 12px;
+            border-radius: 8px;
+            font-weight: bold;
+            font-size: 18px;
+            margin-bottom: 15px;
+        }
+
+        .call-buttons-container {
+            display: flex;
+            gap: 10px;
+            margin-top: 8px;
+        }
+
+        .call-btn {
+            flex: 1;
+            background: #dc2626;
+            color: white;
+            padding: 10px;
+            border-radius: 6px;
+            text-decoration: none;
+            font-weight: bold;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .phone-link { color: #60a5fa; text-decoration: underline; font-weight: bold; }
+
+        .info-display {
+            text-align: left;
+            background: rgba(0,0,0,0.4);
+            padding: 15px;
+            border-radius: 8px;
+            margin-bottom: 15px;
+        }
+
+        .security-badge {
+            background: rgba(16, 185, 129, 0.2);
+            border: 1px solid #10b981;
+            color: #6ee7b7;
+            padding: 8px;
+            border-radius: 6px;
+            font-size: 12px;
+            margin-bottom: 15px;
+            text-align: center;
+        }
+
+        .btn-group { display: flex; gap: 10px; margin-top: 20px; }
+        .edit-btn { background: #d97706 !important; }
+        .edit-btn:hover { background: #b45309 !important; }
+        
+        /* Modal for Unlock Password */
+        .modal-box {
+            background: rgba(15, 23, 42, 0.95);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            padding: 20px;
+            border-radius: 12px;
+            margin-top: 15px;
+            text-align: left;
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    
+    <div id="loading-view">
+        <h2>🔄 Fetching & Decrypting Data...</h2>
+        <p>Please wait while medical records load...</p>
+    </div>
+
+    <!-- FORM VIEW -->
+    <div id="form-view">
+        <h2 id="form-title">Medical Info Creator</h2>
+        <div class="security-badge">🔒 AES-256 Client-Side Encrypted (Zero-Knowledge Cloud Storage)</div>
+        
+        <label>Set Security Password / PIN:*</label>
+        <div class="password-wrapper">
+            <input type="password" id="card-password" placeholder="Enter password to protect editing">
+            <button type="button" class="toggle-pwd-btn" onclick="togglePassword('card-password', this)">👁️ Show</button>
+        </div>
+
+        <label>Full Name:</label>
+        <input type="text" id="name" placeholder="e.g. Rahul Sharma">
+
+        <label>Age:</label>
+        <input type="number" id="age" placeholder="e.g. 25">
+
+        <label>Blood Group:</label>
+        <select id="blood-group">
+            <option value="Unknown">Select Blood Group</option>
+            <option value="A+">A+</option>
+            <option value="A-">A-</option>
+            <option value="B+">B+</option>
+            <option value="B-">B-</option>
+            <option value="O+">O+</option>
+            <option value="O-">O-</option>
+            <option value="AB+">AB+</option>
+            <option value="AB-">AB-</option>
+        </select>
+
+        <label>Emergency Contact Number:</label>
+        <input type="tel" id="phone" placeholder="e.g. +91 98765 43210">
+
+        <label>Primary Doctor Name / Clinic:</label>
+        <input type="text" id="doc-name" placeholder="e.g. Dr. A.K. Mishra">
+
+        <label>Doctor Contact Number:</label>
+        <input type="tel" id="doc-phone" placeholder="e.g. +91 98765 11111">
+
+        <label>Allergies / Conditions:</label>
+        <input type="text" id="allergy" placeholder="e.g. Sugar, Peanuts, Asthma">
+
+        <label>Condition / Symptom Info:</label>
+        <textarea id="symptom-info" rows="3" placeholder="Critical medical notes or directions..."></textarea>
+
+        <button id="save-btn" onclick="saveCardData()">ENCRYPT & SAVE TO CLOUD</button>
+        
+        <div id="qr-section">
+            <h3>Your Permanent QR Code</h3>
+            <div id="qrcode"></div>
+            <p style="font-size: 12px; color: #a1a1aa;">Print this once! Update details anytime without re-printing.</p>
+            <button onclick="simulateScan()" style="background: #4b5563;">Simulate Scan (Test Card)</button>
+        </div>
+    </div>
+
+    <!-- DISPLAY CARD VIEW (SCANNED MODE) -->
+    <div id="card-view">
+        <div class="emergency-badge">EMERGENCY MEDICAL CARD</div>
+
+        <div class="info-display">
+            <p><strong>Name:</strong> <span id="view-name"></span></p>
+            <p><strong>Age:</strong> <span id="view-age"></span></p>
+            <p><strong>Blood Group:</strong> <span id="view-blood"></span></p>
+            <p><strong>Emergency Contact:</strong> <a id="view-phone-link" href="#" class="phone-link"><span id="view-phone"></span></a></p>
+            <p><strong>Doctor Name:</strong> <span id="view-doc-name"></span></p>
+            <p><strong>Doctor Contact:</strong> <a id="view-doc-phone-link" href="#" class="phone-link"><span id="view-doc-phone"></span></a></p>
+            <p><strong>Medical Condition:</strong> <span id="view-allergy"></span></p>
+            <p><strong>Important Info:</strong> <span id="view-info"></span></p>
+        </div>
+
+        <div class="emergency-badge" style="background: #000; border: 2px solid #dc2626;">
+            <div>Live: 🚑 AMBULANCE</div>
+            <div class="call-buttons-container">
+                <a href="tel:102" class="call-btn">📞 Call 102</a>
+                <a href="tel:108" class="call-btn">📞 Call 108</a>
+            </div>
+        </div>
+
+        <!-- PASSWORD UNLOCK MODAL -->
+        <div id="password-modal">
+            <div class="modal-box">
+                <label>🔐 Enter Password to Unlock & Edit:</label>
+                <div class="password-wrapper">
+                    <input type="password" id="unlock-password" placeholder="Enter card password">
+                    <button type="button" class="toggle-pwd-btn" onclick="togglePassword('unlock-password', this)">👁️ Show</button>
+                </div>
+                <button onclick="verifyPasswordAndUnlock()" style="background: #d97706; margin-top: 5px;">Unlock Card</button>
+                <button onclick="hideUnlockModal()" style="background: #4b5563; margin-top: 5px;">Cancel</button>
+            </div>
+        </div>
+
+        <div class="btn-group" id="card-actions">
+            <button class="edit-btn" onclick="showUnlockModal()">✏️ Edit Card</button>
+            <button onclick="createNewCard()" style="background:#4b5563;">Create New Card</button>
+        </div>
+    </div>
+
+</div>
+
+<script>
+    // Paste your free API key from jsonbin.io below:
+    const JSONBIN_API_KEY = "$2a$10$YOUR_JSONBIN_KEY_HERE"; 
+    
+    let activeBinId = null;
+    let secretKey = null;
+    let cardData = {};
+    let generatedUrl = "";
+
+    function togglePassword(inputId, btn) {
+        const input = document.getElementById(inputId);
+        if (input.type === "password") {
+            input.type = "text";
+            btn.innerText = "🙈 Hide";
+        } else {
+            input.type = "password";
+            btn.innerText = "👁️ Show";
+        }
+    }
+
+    // Helper: Generate a random 16-character encryption key
+    function generateRandomKey() {
+        return Math.random().toString(36).substring(2, 10) + Math.random().toString(36).substring(2, 10);
+    }
+
+    async function saveCardData() {
+        const password = document.getElementById('card-password').value;
+        if (!password) {
+            alert("Please set a password so you can edit this card later!");
+            return;
+        }
+
+        // Generate or retain encryption secret key
+        if (!secretKey) {
+            secretKey = generateRandomKey();
+        }
+
+        const rawData = {
+            password: password,
+            name: document.getElementById('name').value || "Not Provided",
+            age: document.getElementById('age').value || "N/A",
+            blood: document.getElementById('blood-group').value || "Unknown",
+            phone: document.getElementById('phone').value || "N/A",
+            docName: document.getElementById('doc-name').value || "Not Provided",
+            docPhone: document.getElementById('doc-phone').value || "N/A",
+            allergy: document.getElementById('allergy').value || "None Specified",
+            info: document.getElementById('symptom-info').value || "None Provided"
+        };
+
+        // Encrypt the JSON data using AES
+        const encryptedData = CryptoJS.AES.encrypt(JSON.stringify(rawData), secretKey).toString();
+
+        document.getElementById('save-btn').innerText = "Encrypting & Syncing...";
+
+        try {
+            if (!activeBinId) {
+                // Create encrypted bin in cloud
+                const res = await fetch("https://api.jsonbin.io/v3/b", {
+                    method: "POST",
+                    headers: {
+                        "Content-Type": "application/json",
+                        "X-Master-Key": JSONBIN_API_KEY,
+                        "X-Bin-Private": "false"
+                    },
+                    body: JSON.stringify({ payload: encryptedData })
+                });
+                const result = await res.json();
+                activeBinId = result.metadata.id;
+            } else {
+                // Update existing encrypted bin in cloud
+                await fetch(`https://api.jsonbin.io/v3/b/${activeBinId}`, {
+                    method: "PUT",
+                    headers: {
+                        "Content-Type": "application/json",
+                        "X-Master-Key": JSONBIN_API_KEY
+                    },
+                    body: JSON.stringify({ payload: encryptedData })
+                });
+            }
+
+            const baseUrl = window.location.href.split('?')[0].split('#')[0];
+            // Secret key is placed in the hash fragment (#key) so cloud servers never store it
+            generatedUrl = `${baseUrl}?bin=${activeBinId}#${secretKey}`;
+
+            document.getElementById("qrcode").innerHTML = "";
+            new QRCode(document.getElementById("qrcode"), {
+                text: generatedUrl,
+                width: 200,
+                height: 200
+            });
+
+            document.getElementById('qr-section').style.display = 'block';
+            document.getElementById('save-btn').innerText = "ENCRYPT & SAVE TO CLOUD";
+        } catch (e) {
+            alert("Cloud sync failed. Make sure your API key is correctly added.");
+            console.error(e);
+        }
+    }
+
+    window.onload = async function() {
+        const urlParams = new URLSearchParams(window.location.search);
+        const hashKey = window.location.hash.substring(1); // Extract key from #key
+
+        if (urlParams.has('bin') && hashKey) {
+            activeBinId = urlParams.get('bin');
+            secretKey = hashKey;
+            
+            document.getElementById('form-view').style.display = 'none';
+            document.getElementById('loading-view').style.display = 'block';
+
+            try {
+                const res = await fetch(`https://api.jsonbin.io/v3/b/${activeBinId}`, {
+                    headers: { "X-Master-Key": JSONBIN_API_KEY }
+                });
+                const result = await res.json();
+                const encryptedPayload = result.record.payload;
+
+                // Decrypt payload locally using secretKey from URL hash
+                const bytes = CryptoJS.AES.decrypt(encryptedPayload, secretKey);
+                const decryptedText = bytes.toString(CryptoJS.enc.Utf8);
+                
+                cardData = JSON.parse(decryptedText);
+
+                document.getElementById('loading-view').style.display = 'none';
+                document.body.classList.add('scanned-mode');
+                document.getElementById('card-view').style.display = 'block';
+
+                document.getElementById('view-name').innerText = cardData.name;
+                document.getElementById('view-age').innerText = cardData.age;
+                document.getElementById('view-blood').innerText = cardData.blood;
+                document.getElementById('view-phone').innerText = cardData.phone;
+                document.getElementById('view-phone-link').href = "tel:" + cardData.phone;
+                document.getElementById('view-doc-name').innerText = cardData.docName;
+                document.getElementById('view-doc-phone').innerText = cardData.docPhone;
+                document.getElementById('view-doc-phone-link').href = "tel:" + cardData.docPhone;
+                document.getElementById('view-allergy').innerText = cardData.allergy;
+                document.getElementById('view-info').innerText = cardData.info;
+            } catch (e) {
+                alert("Decryption failed or card data could not be retrieved.");
+            }
+        }
+    }
+
+    function showUnlockModal() {
+        document.getElementById('password-modal').style.display = 'block';
+        document.getElementById('card-actions').style.display = 'none';
+    }
+
+    function hideUnlockModal() {
+        document.getElementById('password-modal').style.display = 'none';
+        document.getElementById('card-actions').style.display = 'flex';
+    }
+
+    function verifyPasswordAndUnlock() {
+        const inputPass = document.getElementById('unlock-password').value;
+        if (inputPass === cardData.password) {
+            document.getElementById('card-password').value = cardData.password;
+            document.getElementById('name').value = cardData.name;
+            document.getElementById('age').value = cardData.age;
+            document.getElementById('blood-group').value = cardData.blood;
+            document.getElementById('phone').value = cardData.phone;
+            document.getElementById('doc-name').value = cardData.docName;
+            document.getElementById('doc-phone').value = cardData.docPhone;
+            document.getElementById('allergy').value = cardData.allergy;
+            document.getElementById('symptom-info').value = cardData.info;
+
+            document.getElementById('form-title').innerText = "Edit Card Details";
+            document.getElementById('save-btn').innerText = "UPDATE CLOUD CARD";
+
+            document.body.classList.remove('scanned-mode');
+            document.getElementById('card-view').style.display = 'none';
+            document.getElementById('form-view').style.display = 'block';
+        } else {
+            alert("❌ Incorrect password. Access denied!");
+        }
+    }
+
+    function simulateScan() {
+        if(generatedUrl) window.location.href = generatedUrl;
+    }
+
+    function createNewCard() {
+        window.location.href = window.location.pathname;
+    }
+</script>
+</body>
+</html>
